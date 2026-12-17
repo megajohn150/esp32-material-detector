@@ -9,8 +9,8 @@
 #include <WebServer.h>
 
 // Replace with your network credentials
-const char* ssid = "poco";
-const char* password = "hhhhhhhh";
+const char* ssid = "YOUR_SSID";
+const char* password = "YOUR_PASSWORD";
 
 // Assign output variables to GPIO pins
 const int output18 = 18;
