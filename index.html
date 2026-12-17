@@ -1,0 +1,673 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Material AI Detector</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 40px 20px;
+    background: #0b0d12;
+    color: #f1f3f8;
+    font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+}
+
+h1 {
+    font-size: 30px;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    color: #9299a8;
+    margin-bottom: 30px;
+}
+
+.card {
+    background: #151923;
+    border: 1px solid #282e3b;
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 20px;
+}
+
+.dropzone {
+    border: 2px dashed #414b60;
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.dropzone:hover,
+.dropzone.dragover {
+    border-color: #788cff;
+    background: #1c2231;
+}
+
+.dropzone p { color: #9299a8; }
+
+input[type=file] { display: none; }
+
+.preview {
+    display: none;
+    margin-top: 20px;
+    text-align: center;
+}
+
+.preview img {
+    max-width: 100%;
+    max-height: 350px;
+    border-radius: 10px;
+    object-fit: contain;
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    background: #667cff;
+    border: none;
+    border-radius: 9px;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 20px;
+}
+
+button:hover { background: #5269ee; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.status {
+    color: #a4aec0;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+.result { display: none; }
+
+.material {
+    font-size: 38px;
+    font-weight: 800;
+    color: #82a0ff;
+    margin: 10px 0;
+    text-transform: uppercase;
+}
+
+.material.unknown { color: #e6ae58; }
+
+.confidence {
+    color: #a6b0c1;
+    margin-bottom: 25px;
+}
+
+.bar-row { margin: 15px 0; }
+
+.bar-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    margin-bottom: 7px;
+}
+
+.bar-bg {
+    height: 9px;
+    background: #292f3d;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.bar {
+    height: 100%;
+    background: #748cff;
+    border-radius: 10px;
+    transition: width 0.4s;
+}
+
+pre {
+    background: #0b0d12;
+    border: 1px solid #282e3b;
+    border-radius: 8px;
+    padding: 15px;
+    overflow-x: auto;
+    font-size: 12px;
+    color: #a8c5ff;
+}
+
+.label {
+    font-size: 12px;
+    color: #858fa1;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.esp-status {
+    padding: 14px;
+    border-radius: 9px;
+    background: #10141d;
+    border: 1px solid #303747;
+    margin-top: 15px;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.esp-status.success {
+    border-color: #247c58;
+    color: #65d9a1;
+}
+
+.esp-status.warning {
+    border-color: #8a6930;
+    color: #e6ae58;
+}
+
+.esp-status.error {
+    border-color: #873e3e;
+    color: #ff7777;
+}
+
+.led-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.led-item {
+    background: #10141d;
+    border: 1px solid #303747;
+    border-radius: 9px;
+    padding: 14px 8px;
+    text-align: center;
+    font-size: 13px;
+}
+
+.led-item strong {
+    display: block;
+    margin-top: 7px;
+}
+
+.led-item.active {
+    border-color: #36c98b;
+    color: #65d9a1;
+}
+
+.led-item.unknown {
+    border-color: #8a6930;
+    color: #e6ae58;
+}
+
+.led-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    background: #555e6c;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.led-item.active .led-dot {
+    background: #36c98b;
+    box-shadow: 0 0 10px #36c98b;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Material AI Detector</h1>
+
+    <div class="subtitle">
+        AI material recognition using Ollama d3:4b + ESP32
+    </div>
+
+    <div class="card">
+
+        <div class="label">Upload image</div>
+
+        <div class="dropzone" id="dropzone">
+            <div style="font-size:38px">📷</div>
+            <strong>Drop your image here</strong>
+            <p>or click to browse files</p>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div class="preview" id="preview">
+            <img id="previewImage" alt="Selected image">
+            <p id="fileName"></p>
+        </div>
+
+        <button id="analyzeBtn" disabled>
+            Analyze image
+        </button>
+
+        <div class="status" id="status">
+            Waiting for image...
+        </div>
+
+    </div>
+
+    <div class="card result" id="result">
+
+        <div class="label">Detected material</div>
+
+        <div class="material" id="material"></div>
+
+        <div class="confidence" id="confidence"></div>
+
+        <div class="label">Material probabilities</div>
+
+        <div id="probabilities"></div>
+
+    </div>
+
+    <div class="card">
+
+        <div class="label">ESP32 LED Controller</div>
+
+        <div class="led-list">
+
+            <div class="led-item" id="led-metal">
+                <span class="led-dot"></span>
+                GPIO 18
+                <strong>METAL</strong>
+            </div>
+
+            <div class="led-item" id="led-glass">
+                <span class="led-dot"></span>
+                GPIO 19
+                <strong>GLASS</strong>
+            </div>
+
+            <div class="led-item" id="led-plastic">
+                <span class="led-dot"></span>
+                GPIO 21
+                <strong>PLASTIC</strong>
+            </div>
+
+        </div>
+
+        <div class="esp-status" id="espStatus">
+            ESP32 waiting for material detection.
+        </div>
+
+    </div>
+
+    <div class="card result" id="jsonCard">
+
+        <div class="label">Raw API response</div>
+        <pre id="jsonOutput"></pre>
+
+    </div>
+
+</div>
+
+<script>
+
+const API_URL = "http://localhost:11434/v1/systemone";
+const MODEL = "d3:4b";
+
+const ESP32_URL = "http://172.18.231.220";
+
+// ONLY FOUR CATEGORIES
+
+const categories = {
+    metal: "The object is primarily made of metal.",
+    glass: "The object is primarily made of glass.",
+    plastic: "The object is primarily made of plastic.",
+    unknown: "The material cannot be reliably determined from the image."
+};
+
+// LED MAPPING
+
+const ledMapping = {
+    metal: 18,
+    glass: 19,
+    plastic: 21
+};
+
+const prompt = `
+Analyze the provided image and identify the primary
+material of the main visible object.
+
+Choose exactly ONE category:
+
+- metal
+- glass
+- plastic
+- unknown
+
+Classification rules:
+
+1. Focus on the main object in the image.
+2. Identify its primary material.
+3. Consider surface texture, reflections,
+   transparency, color and visible structure.
+4. Do not confuse shiny plastic with metal.
+5. Do not confuse transparent plastic with glass.
+6. Do not identify material subtypes.
+7. Do not guess.
+8. Select unknown if the material cannot be
+   reliably identified from visual evidence.
+9. If the object is made of a material other than
+   metal, glass or plastic, select unknown.
+
+Use visual evidence only.
+`;
+
+let selectedFile = null;
+
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const analyzeBtn = document.getElementById("analyzeBtn");
+const status = document.getElementById("status");
+const espStatus = document.getElementById("espStatus");
+
+// FILE SELECTION
+
+dropzone.addEventListener("click", () => {
+    fileInput.click();
+});
+
+fileInput.addEventListener("change", event => {
+    if (event.target.files.length) {
+        selectFile(event.target.files[0]);
+    }
+});
+
+dropzone.addEventListener("dragover", event => {
+    event.preventDefault();
+    dropzone.classList.add("dragover");
+});
+
+dropzone.addEventListener("dragleave", () => {
+    dropzone.classList.remove("dragover");
+});
+
+dropzone.addEventListener("drop", event => {
+    event.preventDefault();
+    dropzone.classList.remove("dragover");
+
+    const file = event.dataTransfer.files[0];
+
+    if (file) selectFile(file);
+});
+
+function selectFile(file) {
+
+    if (!file.type.startsWith("image/")) {
+        status.textContent = "Please select an image file.";
+        return;
+    }
+
+    selectedFile = file;
+
+    const reader = new FileReader();
+
+    reader.onload = event => {
+        document.getElementById("previewImage").src =
+            event.target.result;
+
+        document.getElementById("fileName").textContent =
+            file.name;
+
+        document.getElementById("preview").style.display = "block";
+    };
+
+    reader.readAsDataURL(file);
+
+    analyzeBtn.disabled = false;
+    status.textContent = "Image ready for analysis.";
+
+    document.getElementById("result").style.display = "none";
+    document.getElementById("jsonCard").style.display = "none";
+    espStatus.className = "esp-status";
+    espStatus.textContent = "Waiting for material detection.";
+}
+
+// ESP32 CONTROL
+// IMPORTANT: ONLY /ON REQUESTS.
+// NEVER SEND /OFF.
+
+async function activateLED(material) {
+
+    if (material === "unknown") {
+
+        espStatus.className = "esp-status warning";
+
+        espStatus.textContent =
+            "UNKNOWN detected. No request sent to ESP32.";
+
+        return;
+    }
+
+    const pin = ledMapping[material];
+
+    if (!pin) return;
+
+    const url = `${ESP32_URL}/${pin}/on`;
+
+    espStatus.className = "esp-status";
+    espStatus.textContent =
+        `Sending ON request: ${url}`;
+
+    try {
+
+        // no-cors allows a simple GET to be sent
+        // even if ESP32 does not provide CORS headers.
+        // The browser will not expose the response.
+
+        await fetch(url, {
+            method: "GET",
+            mode: "no-cors"
+        });
+
+        const ledElement = document.getElementById(
+            `led-${material}`
+        );
+
+        ledElement.classList.add("active");
+
+        espStatus.className = "esp-status success";
+
+        espStatus.textContent =
+            `ON request sent to ESP32: GPIO ${pin} (${material}).`;
+
+    } catch (error) {
+
+        espStatus.className = "esp-status error";
+
+        espStatus.textContent =
+            `Could not send request to ESP32: ${error.message}`;
+
+        console.error("ESP32 error:", error);
+
+    }
+}
+
+// IMAGE ANALYSIS
+
+async function analyzeImage() {
+
+    if (!selectedFile) return;
+
+    analyzeBtn.disabled = true;
+    analyzeBtn.textContent = "Analyzing...";
+    status.textContent = "Sending image to d3:4b...";
+
+    try {
+
+        const base64 = await new Promise((resolve, reject) => {
+
+            const reader = new FileReader();
+
+            reader.onload = () => {
+                resolve(reader.result.split(",")[1]);
+            };
+
+            reader.onerror = reject;
+
+            reader.readAsDataURL(selectedFile);
+        });
+
+        const payload = {
+            model: MODEL,
+            state: prompt,
+            images: [base64],
+
+            questions: {
+                material: {
+                    type: "choice",
+
+                    instructions:
+                        "What is the primary material of the main visible object?",
+
+                    criteria: categories
+                }
+            }
+        };
+
+        status.textContent = "Model is analyzing the image...";
+
+        const response = await fetch(API_URL, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify(payload)
+
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "API request failed");
+        }
+
+        const answer = data.answers?.material;
+
+        if (!answer) {
+            throw new Error("No material answer returned.");
+        }
+
+        const validCategories = Object.keys(categories);
+
+        if (!validCategories.includes(answer.choice)) {
+            throw new Error("Invalid material category returned by model.");
+        }
+
+        showResult(answer, data);
+
+        status.textContent = "Analysis completed successfully.";
+
+        // Activate corresponding LED after detection.
+        // Unknown does not send any request.
+
+        await activateLED(answer.choice);
+
+    } catch (error) {
+
+        status.textContent = "Error: " + error.message;
+
+        console.error(error);
+
+    } finally {
+
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analyze image";
+
+    }
+}
+
+// DISPLAY RESULTS
+
+function showResult(answer, data) {
+
+    const material = answer.choice;
+    const confidence = answer.confidence;
+    const probabilities = answer.probabilities || {};
+
+    const materialElement = document.getElementById("material");
+
+    materialElement.textContent = material;
+
+    materialElement.className =
+        "material" + (material === "unknown" ? " unknown" : "");
+
+    document.getElementById("confidence").textContent =
+        confidence != null
+            ? "Confidence: " + (confidence * 100).toFixed(2) + "%"
+            : "Confidence not provided";
+
+    const container = document.getElementById("probabilities");
+    container.innerHTML = "";
+
+    Object.entries(probabilities)
+        .filter(([name]) => Object.hasOwn(categories, name))
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([name, value]) => {
+
+            const percentage = value * 100;
+
+            const row = document.createElement("div");
+            row.className = "bar-row";
+
+            const header = document.createElement("div");
+            header.className = "bar-header";
+
+            const label = document.createElement("span");
+            label.textContent = name;
+
+            const number = document.createElement("span");
+            number.textContent = percentage.toFixed(2) + "%";
+
+            header.append(label, number);
+
+            const background = document.createElement("div");
+            background.className = "bar-bg";
+
+            const bar = document.createElement("div");
+            bar.className = "bar";
+
+            bar.style.width = percentage + "%";
+
+            if (name === material) {
+                bar.style.background =
+                    material === "unknown" ? "#e6ae58" : "#36c98b";
+            }
+
+            background.appendChild(bar);
+            row.append(header, background);
+            container.appendChild(row);
+        });
+
+    document.getElementById("jsonOutput").textContent =
+        JSON.stringify(data, null, 2);
+
+    document.getElementById("result").style.display = "block";
+    document.getElementById("jsonCard").style.display = "block";
+}
+
+analyzeBtn.addEventListener("click", analyzeImage);
+
+</script>
+
+</body>
+</html>
